@@ -1,0 +1,27 @@
+# Private runtime state, books, credentials, and generated dictionaries
+/data/
+/sandbox/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.epub
+.env
+.env.*
+*reading-backup*.json
+*ai-settings*.json
+/webview-profile/
+# Local dependencies and builds
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+*.log
+.cache/
+# Legacy local-only user guide
+/使用说明.html
+.DS_Store
+Thumbs.db

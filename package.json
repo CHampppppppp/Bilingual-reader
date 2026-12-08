@@ -1,0 +1,15 @@
+{
+  "name": "modu-bilingual-reader",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local bilingual reader for Windows",
+  "scripts": {
+    "test": "node tests/test_motion.cjs && node tests/test_dictionary.cjs && node tests/test_chat.cjs && node tests/test_ai_settings.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -1,0 +1,19 @@
+/* Duration reflects distance and hierarchy. Keep high-frequency input immediate. */
+:root{--motion-press:90ms;--motion-fast:160ms;--motion-change:220ms;--motion-panel:300ms;--motion-ease:cubic-bezier(.22,.8,.2,1)}
+button:active:not(:disabled){transition-duration:var(--motion-press)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{transition:outline-color var(--motion-fast),background var(--motion-fast)}
+#workspace{position:relative}#companion{position:absolute;right:0;top:0;bottom:0;width:var(--chat-width);transition:transform var(--motion-panel) var(--motion-ease),opacity var(--motion-change)}body.no-ai #companion{transform:translateX(100%);opacity:0}
+.provider-tabs button,.model-option{transition:background var(--motion-fast),color var(--motion-fast),opacity var(--motion-fast),transform var(--motion-press)}
+#model-picker{overflow:hidden}.picker-body{min-height:300px}#model-options{min-height:0;max-height:min(42vh,400px)}
+dialog::backdrop{opacity:1;transition:opacity 150ms ease}dialog[data-closing]::backdrop{opacity:0}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+dialog[data-handoff-backdrop]::backdrop{opacity:1!important;transition:none!important}
+#model-list-status[aria-busy=true]::before,#ai-settings-status[aria-busy=true]::before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;border:1px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:reader-progress .8s linear infinite}
+#ai-settings-form{overflow:hidden}.config-note{transition:color var(--motion-fast)}
+#chat-bottom,#quote-attachment{transition:opacity var(--motion-fast),display var(--motion-fast) allow-discrete;opacity:1}#chat-bottom[hidden],#quote-attachment[hidden]{opacity:0}
+@starting-style{#chat-bottom:not([hidden]),#quote-attachment:not([hidden]){opacity:0}}
+mark{animation:reader-mark 260ms ease-out}.composer-actions .icon-button{animation:reader-control 180ms ease-out}
+@keyframes reader-mark{from{background-color:transparent}to{background-color:#dedee3a8}}@keyframes reader-control{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}@keyframes reader-progress{to{transform:rotate(360deg)}}
+@media(max-width:1050px){#companion{position:fixed;top:54px;bottom:0;width:350px}body.no-ai #companion{transform:translateX(100%);transition:opacity 220ms,transform 300ms var(--motion-ease),visibility 300ms}}
+@media(max-width:640px){#companion{width:min(350px,100vw)}.picker-body{min-height:200px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}#companion{transform:none!important}}
