@@ -23,12 +23,13 @@
   const show=dialog.showModal.bind(dialog),close=dialog.close.bind(dialog);let motion=null,version=0;
   function transition(open){
    const token=++version,visible=dialog.open,style=visible?getComputedStyle(dialog):null;
-   const from=visible?{opacity:style.opacity,transform:style.transform}:{opacity:0,transform:'translateY(8px) scale(.98)'};
+   const collapsed=`translateY(${dialog.dataset.placement==='below'?'-8':'8'}px) scale(.98)`;
+   const from=visible?{opacity:style.opacity,transform:style.transform}:{opacity:0,transform:collapsed};
    motion?.cancel();motion=null;dialog.toggleAttribute('data-closing',!open);
    if(open&&!visible)show();
    if(!dialog.animate||reduced()){if(!open&&visible)close();dialog.removeAttribute('data-closing');return Promise.resolve()}
    if(!open&&!visible)return Promise.resolve();
-   motion=dialog.animate([from,open?{opacity:1,transform:'translateY(0) scale(1)'}:{opacity:0,transform:'translateY(8px) scale(.98)'}],{duration:open?230:150,easing:'cubic-bezier(.22,.8,.2,1)',fill:'both'});
+   motion=dialog.animate([from,open?{opacity:1,transform:'translateY(0) scale(1)'}:{opacity:0,transform:collapsed}],{duration:open?230:150,easing:'cubic-bezier(.22,.8,.2,1)',fill:'both'});
    return motion.finished.then(()=>{if(token!==version)return;if(!open)close();motion?.cancel();motion=null;dialog.removeAttribute('data-closing')}).catch(()=>{});
   }
   dialog.showModal=()=>transition(true);dialog.close=()=>transition(false);dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.close()});

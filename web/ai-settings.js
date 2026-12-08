@@ -1,6 +1,24 @@
 const $=s=>document.querySelector(s),labels={codex:'Codex',claude:'Claude',api:'API'};
 let config=null,pickerProvider='codex',modelVersion=0,formVersion=0,busy=false;
 const cache=new Map(),motion=window.ReaderMotion;
+const anchors=new Map();
+function placePanel(panel){
+ const anchor=anchors.get(panel);if(!anchor)return;
+ const r=anchor.getBoundingClientRect(),gap=8,edge=12,vw=window.innerWidth,vh=window.innerHeight;
+ const width=Math.min(panel.id==='model-picker'?360:410,Math.max(0,vw-edge*2));
+ const above=Math.max(0,r.top-gap-edge),below=Math.max(0,vh-r.bottom-gap-edge),up=above>=below;
+ const left=Math.max(edge,Math.min(anchor.id==='ai-settings-open'?r.right-width:r.left,vw-width-edge));
+ panel.classList.add('anchored-ai-panel');panel.dataset.placement=up?'above':'below';
+ Object.assign(panel.style,{width:width+'px',left:left+'px',right:'auto',top:up?'auto':Math.max(edge,r.bottom+gap)+'px',bottom:up?Math.max(edge,vh-r.top+gap)+'px':'auto',maxHeight:Math.max(0,up?above:below)+'px',transformOrigin:`${Math.max(0,Math.min(width,r.left+r.width/2-left))}px ${up?'bottom':'top'}`});
+}
+function anchorPanel(panel,anchor){anchors.set(panel,anchor);placePanel(panel)}
+window.addEventListener('resize',()=>{for(const panel of anchors.keys())if(panel.open)placePanel(panel)});
+for(const id of ['model-picker','ai-settings-dialog']){
+ const panel=$('#'+id);
+ panel.addEventListener('click',e=>{if(e.target!==panel)return;const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()});
+ panel.addEventListener('close',()=>{const anchor=anchors.get(panel),next=[...anchors.keys()].find(other=>other!==panel&&other.open);if(!next||anchors.get(next)!==anchor)anchor?.setAttribute('aria-expanded','false');if(!next)anchor?.focus({preventScroll:true})});
+}
+for(const [button,panel] of [['ai-model','model-picker'],['ai-settings-open','ai-settings-dialog']]){const b=$('#'+button);b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls',panel);b.setAttribute('aria-expanded','false')}
 function replaceModels(...nodes){motion.change($('#model-options'),()=>$('#model-options').replaceChildren(...nodes))}
 async function request(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Reader':'modu'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'请求失败');return data}
 function note(id,text,error=false){const el=$(id);motion.change(el,()=>{el.textContent=text;el.classList.toggle('error',error)})}
@@ -16,12 +34,12 @@ async function loadPicker(refresh=false){const provider=pickerProvider,version=+
  catch(e){if(version!==modelVersion)return;const model=config.providers[provider].model;replaceModels(modelButton({id:model,label:model||'沿用本地默认'}));note('#model-list-status',e.message+' 可使用当前配置或手动填写模型。',true)}
  finally{if(version===modelVersion)$('#model-list-status').setAttribute('aria-busy','false')}
 }
-async function openPicker(){if(!config){note('#ai-status','正在读取 AI 配置…');try{await reload()}catch(e){note('#ai-status',e.message,true);return}}pickerProvider=config.provider;$('#model-picker').showModal();loadPicker()}
+async function openPicker(){if(!config){note('#ai-status','正在读取 AI 配置…');try{await reload()}catch(e){note('#ai-status',e.message,true);return}}pickerProvider=config.provider;anchorPanel($('#model-picker'),$('#ai-model'));$('#ai-model').setAttribute('aria-expanded','true');$('#model-picker').showModal();loadPicker()}
 function fillFormContent(provider){formVersion++;$('#ai-provider').value=provider;const p=config.providers[provider];$('#ai-api-fields').hidden=provider!=='api';$('#ai-local-note').hidden=provider==='api';$('#ai-model-input').value=p.model||'';$('#ai-model-input').placeholder=provider==='api'?'填写服务商提供的模型 ID':'留空沿用本地默认';$('#ai-model-input').required=provider==='api';$('#ai-url').required=provider==='api';$('#ai-url').value=p.url||'';$('#ai-protocol').value=p.protocol||'openai';$('#ai-key').value='';$('#ai-clear-key').checked=false;$('#ai-key').placeholder=p.hasKey?'已保存；留空保留原 Key':'填写 API Key（本地免鉴权服务可留空）';$('#ai-model-suggestions').replaceChildren();
  const installed=config.available?.[provider];note('#ai-local-note',(installed?'已检测到本机 '+labels[provider]+' CLI。':'未检测到本机 '+labels[provider]+' CLI，请安装并登录。')+' 沿用 CLI 的登录、服务商及本地配置；应用单独的登录态只有在 CLI 共享时才能复用。');note('#ai-settings-status','');note('#ai-key-note','Key 使用 Windows 当前账户加密，不随阅读记录导出。');
 }
 function fillForm(provider){motion.change($('#ai-settings-form'),()=>fillFormContent(provider))}
-async function openSettings(provider){try{if(!config)await reload();await motion.handoff($('#model-picker'),$('#ai-settings-dialog'),()=>fillForm(provider||config.provider))}catch(e){note('#ai-status',e.message,true)}}
+async function openSettings(provider){try{if(!config)await reload();const anchor=$('#model-picker').open?$('#ai-model'):$('#ai-settings-open');anchorPanel($('#ai-settings-dialog'),anchor);await motion.handoff($('#model-picker'),$('#ai-settings-dialog'),()=>{fillForm(provider||config.provider);anchor.setAttribute('aria-expanded','true')})}catch(e){note('#ai-status',e.message,true)}}
 function formPayload(){return {provider:$('#ai-provider').value,config:{model:$('#ai-model-input').value.trim(),url:$('#ai-url').value.trim(),protocol:$('#ai-protocol').value,key:$('#ai-key').value,clearKey:$('#ai-clear-key').checked}}}
 function lockForm(locked){$('#ai-settings-status').setAttribute('aria-busy',String(locked));$('#ai-settings-form').querySelectorAll('input,select,button').forEach(el=>el.disabled=locked)}
 async function withForm(task,initial){if(busy)return;busy=true;const version=formVersion;const payload=formPayload();lockForm(true);note('#ai-settings-status',initial);try{await task(payload,version)}catch(e){if(version===formVersion)note('#ai-settings-status',e.message,true)}finally{busy=false;lockForm(false)}}
