@@ -5,6 +5,7 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert');
  const calls=[],book={id:'test',title:'测试',chapters:[{title:'第一章',html:'<p id="zh">机会</p><details class="original" data-source-file="test" data-source-id="en"><summary>原文</summary><div class="english-text">opportunity</div></details><p id="miss">xyznotaword</p>'}],state:{annotations:[],ai:[],font:20,position:null}};
  w.fetch=async(path)=>{calls.push(path);if(path==='/api/books')return {ok:true,json:async()=>[{id:'test',title:'测试'}]};if(path==='/api/book/test')return {ok:true,json:async()=>structuredClone(book)};if(path.startsWith('/api/dictionary')){const query=new URL(path,'http://localhost').searchParams.get('q');await new Promise(r=>setTimeout(r,query==='opportunity'?180:10));return {ok:true,json:async()=>({query,direction:query==='机会'?'zh-en':'en-zh',source:query==='机会'?'CC-CEDICT':'ECDICT',equivalents:query==='机会'?['opportunity','chance']:[],entries:query==='xyznotaword'?[]:[{word:query,translation:query==='机会'?'opportunity; chance':'机会',match:'exact'}]})}}throw Error('Unexpected call '+path)};
  w.eval(fs.readFileSync('web/motion.js','utf8'));
+ w.eval(fs.readFileSync('web/reading.js','utf8'));
  await w.eval('(async()=>{'+fs.readFileSync('web/app.js','utf8')+'})()');
  const wait=ms=>new Promise(r=>setTimeout(r,ms));w.document.querySelector('.book-card').click();await wait(20);
  assert(w.document.querySelector('details').open);

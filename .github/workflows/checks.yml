@@ -19,3 +19,4 @@ jobs:
       - run: npm test
       - run: python tests/test_backend.py
       - run: python tests/test_ai_providers.py
+      - run: python tests/test_reading_stats.py

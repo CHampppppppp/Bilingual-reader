@@ -15,6 +15,7 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert');
   }throw Error('Unexpected '+path)
  };
  w.eval(fs.readFileSync('web/motion.js','utf8'));
+ w.eval(fs.readFileSync('web/reading.js','utf8'));
  await w.eval('(async()=>{'+fs.readFileSync('web/app.js','utf8')+'})()');const wait=ms=>new Promise(r=>setTimeout(r,ms));
  w.document.querySelector('.book-card').click();await wait(40);assert(!w.document.querySelector('#chat-welcome').hidden);
  w.document.querySelector('#question').value='什么是运气？';w.document.querySelector('#explain').click();await wait(180);

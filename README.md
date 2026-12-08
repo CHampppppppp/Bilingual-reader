@@ -10,6 +10,7 @@
 - 双语 HTML 默认展开英文原文；导入普通书籍不会自动翻译。`samples/demo.html` 是可自由使用的合成双语示例。
 - 中英双向本地词典；中文选词显示简短英文对应词。查词不会调用 AI。
 - 划线、笔记、恢复阅读位置、每 5 分钟按变化备份与 JSON 导入/导出。
+- 顶栏时钟图标查看今日、本周、累计、近七天趋势与各书阅读时长。仅估算前台阅读：失焦、最小化、书库、设置或答疑输入时暂停，静读按屏幕文字量等待约 1–3 分钟；滚动或操作正文后恢复。每 15 秒及切书/退出时保存，随阅读记录备份。旧版本时长无法追溯；异常断电可能丢失末次保存后的少量时长。
 - AI 流式答疑、连续追问、停止生成和对话历史。接入本机 Codex / Claude CLI，或 OpenAI 兼容、Anthropic Messages API。
 - 点击输入框底部模型名切换接入和模型；顶部滑杆图标打开 API 设置。支持获取模型列表、自定义模型和连接测试。
 - 共用可中断的动效实现，支持减少动态效果。具体规则见 [AGENTS.md](AGENTS.md)，检查结果见 [动效检查](docs/motion-audit.md)。
@@ -71,6 +72,7 @@ Node.js 22.12+。所有默认测试使用合成数据、模拟流与临时目录
 npm ci
 npm test
 .venv\Scripts\python.exe tests\test_backend.py
+.venv\Scripts\python.exe tests\test_reading_stats.py
 .venv\Scripts\python.exe tests\test_ai_providers.py
 ```
 

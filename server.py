@@ -6,6 +6,7 @@ from books import parse
 from codex_bridge import MODEL
 import ai_providers
 from dictionary import lookup
+from reading_stats import summarize
 
 ROOT=pathlib.Path(__file__).resolve().parent
 DATA=pathlib.Path(os.environ.get('MODU_DATA',str(ROOT/'data')));DATA.mkdir(exist_ok=True)
@@ -71,15 +72,18 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         try:
             if path=='/api/books':return self.respond(library())
+            if path=='/api/reading-summary':
+                with db() as c:rows=[(r[0],r[1],json.loads(r[2])) for r in c.execute('SELECT id,title,state FROM books')]
+                return self.respond(summarize(rows))
             if path=='/api/ai/settings':return self.respond(ai_providers.public(DATA))
             if path=='/api/dictionary':return self.respond(lookup(parse_qs(urlsplit(self.path).query).get('q',[''])[0]))
             if path.startswith('/api/book/'):return self.respond(getbook(path.split('/')[-1]))
             if path=='/api/health':return self.respond({'app':'modu','model':ai_providers.resolve(DATA)[1]['model'] or 'local-default','busy':AI_LOCK.locked()})
             if path=='/api/export':
                 backup();return self.respond((DATA/'reading-backup.json').read_bytes())
-            files={'/appearance.js':'appearance.js','/appearance.css':'appearance.css','/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
+            files={'/reading.js':'reading.js','/reading.css':'reading.css','/appearance.js':'appearance.js','/appearance.css':'appearance.css','/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
             if path in files:
-                mime={'/appearance.js':'text/javascript; charset=utf-8','/appearance.css':'text/css; charset=utf-8','/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
+                mime={'/reading.js':'text/javascript; charset=utf-8','/reading.css':'text/css; charset=utf-8','/appearance.js':'text/javascript; charset=utf-8','/appearance.css':'text/css; charset=utf-8','/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
                 return self.respond((ROOT/'web'/files[path]).read_bytes(),ctype=mime)
             self.respond({'error':'不存在'},404)
         except Exception as e:self.respond({'error':str(e)},400)
