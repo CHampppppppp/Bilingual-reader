@@ -28,11 +28,11 @@ function iconButton(button,name,label){
  button.replaceChildren(svg);button.classList.add('icon-button');button.title=label;button.setAttribute('aria-label',label);return button;
 }
 for(const [id,name,label] of [
- ['home','book','返回书库'],['font-down','smaller','缩小字号'],['font-up','larger','放大字号'],['notes-toggle','notes','划线与笔记'],['ai-toggle','sparkle','展开或收起 AI 伴读'],
+ ['home','book','返回书库'],['font-down','smaller','缩小字号'],['font-up','larger','放大字号'],['notes-toggle','notes','划线与笔记'],['ai-toggle','sparkle','展开或收起 AI 答疑'],
  ['import','import','导入书籍'],['export','download','导出阅读记录'],['restore','restore','恢复阅读记录'],['quit','power','退出阅读器'],
- ['prev','left','上一章'],['next','right','下一章'],['close-ai','close','收起 AI 伴读'],['explain','send','发送问题，解释与点评'],['stop','stop','停止生成'],['new-chat','plus','开始新对话'],['chat-history','history','查看对话历史'],['close-history','close','关闭历史'],['remove-quote','close','移除引用选段'],['chat-bottom','down','回到最新消息'],
- ['highlight','highlight','划线'],['write-note','edit','写笔记'],['ask-selection','sparkle','AI 解读选段'],['close-notes','close','关闭笔记列表'],
- ['save-note','check','保存笔记'],['ask-note','sparkle','AI 解读这条划线'],['delete-note','trash','删除划线和笔记'],['cancel-note','close','取消编辑']
+ ['prev','left','上一章'],['next','right','下一章'],['close-ai','close','收起 AI 答疑'],['explain','send','发送书中疑问'],['stop','stop','停止生成'],['new-chat','plus','开始新对话'],['chat-history','history','查看对话历史'],['close-history','close','关闭历史'],['remove-quote','close','移除引用选段'],['chat-bottom','down','回到最新消息'],
+ ['highlight','highlight','划线'],['write-note','edit','写笔记'],['ask-selection','sparkle','解释选段'],['close-notes','close','关闭笔记列表'],
+ ['save-note','check','保存笔记'],['ask-note','sparkle','解释这条划线'],['delete-note','trash','删除划线和笔记'],['cancel-note','close','取消编辑']
 ])iconButton($('#'+id),name,label);
 let book=null,chapter=0,state=null,selected=null,editing=null,run=null,lastAnswer='',saveTimer,toastTimer,loading=false;
 
@@ -114,7 +114,7 @@ function record(){if(!selected)throw Error('请先选择正文或点击划线');
 function add(r){if(!state.annotations.some(a=>a.id===r.id))state.annotations.push(r);r.updated=new Date().toISOString();persist();draw();$('#selection-tools').hidden=true;getSelection().removeAllRanges()}
 function edit(r){if(!r)return;editing=r;selected={...r};$('#edit-quote').textContent=r.quote;$('#note-text').value=r.note;$('#delete-note').hidden=!state.annotations.some(a=>a.id===r.id);$('#editor').showModal()}
 $('#highlight').onclick=safe(()=>{add(record());toast('划线已保存')});$('#write-note').onclick=safe(()=>edit(record()));$('#save-note').onclick=()=>{editing.note=$('#note-text').value;add(editing);$('#editor').close()};$('#cancel-note').onclick=()=>$('#editor').close();$('#delete-note').onclick=()=>{state.annotations=state.annotations.filter(a=>a.id!==editing.id);persist();draw();$('#editor').close()};
-function notes(){if(!book)return toast('请先打开一本书');$('#notes-list').replaceChildren();if(!state.annotations.length)$('#notes-list').append(make('p','选中正文即可划线或记录想法。'));for(const r of [...state.annotations].reverse()){const el=make('div');el.className='note-item';el.append(make('blockquote',r.quote),make('p',r.note));const go=iconButton(make('button'),'locate','回到原文位置'),editb=iconButton(make('button'),'edit','编辑笔记或进行 AI 解读');go.onclick=()=>{let ci=r.chapter;if(ci===undefined)ci=book.chapters.findIndex(c=>c.html.includes('id="'+r.root+'"'));if(ci>=0){$('#notes').close();navigate(ci,r.root)}else toast('无法定位此划线')};editb.onclick=()=>{$('#notes').close();edit(r)};el.append(go,editb);$('#notes-list').append(el)}$('#notes').showModal()}
+function notes(){if(!book)return toast('请先打开一本书');$('#notes-list').replaceChildren();if(!state.annotations.length)$('#notes-list').append(make('p','选中正文即可划线或记录想法。'));for(const r of [...state.annotations].reverse()){const el=make('div');el.className='note-item';el.append(make('blockquote',r.quote),make('p',r.note));const go=iconButton(make('button'),'locate','回到原文位置'),editb=iconButton(make('button'),'edit','编辑笔记或询问这段内容');go.onclick=()=>{let ci=r.chapter;if(ci===undefined)ci=book.chapters.findIndex(c=>c.html.includes('id="'+r.root+'"'));if(ci>=0){$('#notes').close();navigate(ci,r.root)}else toast('无法定位此划线')};editb.onclick=()=>{$('#notes').close();edit(r)};el.append(go,editb);$('#notes-list').append(el)}$('#notes').showModal()}
 
 let pendingQuote=null;
 function initChats(){
@@ -147,7 +147,7 @@ function historyFor(chat){let count=0;const history=[];for(const m of [...chat.m
 async function askSelection(){if(!selected)return toast('请先选择一段文字');pendingQuote={...selected};renderQuote();showAI();return ask()}
 async function ask(){
  if(!book)return toast('请先打开一本书');if(run)return toast('回答正在生成');
- const question=$('#question').value.trim()||(pendingQuote?'请解释并点评这段内容。':'');if(!question)return $('#question').focus();
+ const question=$('#question').value.trim()||(pendingQuote?'请解释这段内容的意思和关键逻辑。':'');if(!question)return $('#question').focus();
  const chat=activeChat(),history=historyFor(chat),selection=pendingQuote?{...pendingQuote}:null;
  const previousSelection=[...chat.messages].reverse().find(m=>m.selection)?.selection;
  const source=selection||previousSelection;

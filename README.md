@@ -1,6 +1,6 @@
 # 墨读 · Bilingual Reader
 
-面向 Windows 的本地双语阅读器。连续三栏布局、衬线字体和磨砂材质，阅读、查词、划线与 AI 伴读在同一个窗口中完成。
+面向 Windows 的本地双语阅读器。连续三栏布局、衬线字体和磨砂材质，阅读、查词、划线与 AI 答疑在同一个窗口中完成。
 
 ## 功能
 
@@ -8,7 +8,7 @@
 - 双语 HTML 默认展开英文原文；导入普通书籍不会自动翻译。`samples/demo.html` 是可自由使用的合成双语示例。
 - 中英双向本地词典；中文选词显示简短英文对应词。查词不会调用 AI。
 - 划线、笔记、恢复阅读位置、每 5 分钟按变化备份与 JSON 导入/导出。
-- AI 流式伴读、连续追问、停止生成和对话历史。接入本机 Codex / Claude CLI，或 OpenAI 兼容、Anthropic Messages API。
+- AI 流式答疑、连续追问、停止生成和对话历史。接入本机 Codex / Claude CLI，或 OpenAI 兼容、Anthropic Messages API。
 - 点击输入框底部模型名切换接入和模型；顶部滑杆图标打开 API 设置。支持获取模型列表、自定义模型和连接测试。
 - 共用可中断的动效实现，支持减少动态效果。具体规则见 [AGENTS.md](AGENTS.md)，检查结果见 [动效检查](docs/motion-audit.md)。
 

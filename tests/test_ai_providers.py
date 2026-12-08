@@ -38,6 +38,8 @@ try:
    assert events[-1]['type']=='done' and any(e.get('model')=='mock-actual' for e in events)
    request=seen[-1];assert request[0].endswith(suffix) and 'secret-test-key' in request[headerindex]
    assert request[3]['model']=='mock-model' and request[3]['stream']
+   instructions=request[3]['system'] if protocol=='anthropic' else request[3]['messages'][0]['content']
+   assert instructions==ai.codex_bridge.INSTRUCTIONS and '书中答疑助手' in instructions
   _,p=ai.draft(root,{'provider':'api','config':{'url':url+'/changed'}});assert not p.get('keyProtected')
   _,p=ai.draft(root,{'provider':'api','config':{'protocol':'openai'}});assert not p.get('keyProtected')
   ai.save(root,{'provider':'api','config':{'protocol':'openai','model':'slow','key':'secret-test-key'}})

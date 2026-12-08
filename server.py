@@ -138,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200);self.send_header('Content-Type','application/x-ndjson; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers()
         def emit(event):self.wfile.write((json.dumps(event,ensure_ascii=False)+'\n').encode());self.wfile.flush()
         try:
-            prompt=json.dumps({'书名':book['title'],'此前对话':history,'选段':quote,'附近上下文':context,'读者问题':question or '请解释并点评这段内容。'},ensure_ascii=False)
+            prompt=json.dumps({'书名':book['title'],'此前对话':history,'选段':quote,'附近上下文':context,'读者问题':question or '请解释这段内容的意思和关键逻辑。'},ensure_ascii=False)
             sandbox=DATA/'sandbox';sandbox.mkdir(exist_ok=True)
             for event in ai_providers.explain(prompt,stopped,sandbox,provider,provider_config):emit(event)
             if stopped.is_set():emit({'type':'cancelled'})
