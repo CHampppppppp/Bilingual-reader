@@ -77,9 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/health':return self.respond({'app':'modu','model':ai_providers.resolve(DATA)[1]['model'] or 'local-default','busy':AI_LOCK.locked()})
             if path=='/api/export':
                 backup();return self.respond((DATA/'reading-backup.json').read_bytes())
-            files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
+            files={'/appearance.js':'appearance.js','/appearance.css':'appearance.css','/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
             if path in files:
-                mime={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
+                mime={'/appearance.js':'text/javascript; charset=utf-8','/appearance.css':'text/css; charset=utf-8','/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
                 return self.respond((ROOT/'web'/files[path]).read_bytes(),ctype=mime)
             self.respond({'error':'不存在'},404)
         except Exception as e:self.respond({'error':str(e)},400)

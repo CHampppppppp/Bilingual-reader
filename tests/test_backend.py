@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as td:
   for headers in [{'Origin':'https://evil.test','X-Reader':'modu'},{'Origin':url}]:
    try:urllib.request.urlopen(urllib.request.Request(url+'/api/state',data=b'{}',headers=headers));raise AssertionError('untrusted request accepted')
    except urllib.error.HTTPError as e:assert e.code==403
-  for asset in ['motion.js','motion.css','ai-settings.js']:
+  for asset in ['motion.js','motion.css','ai-settings.js','appearance.js','appearance.css']:
    assert urllib.request.urlopen(url+'/'+asset).status==200
   data=json.load(urllib.request.urlopen(url+'/api/ai/settings'));assert 'keyProtected' not in json.dumps(data)
   exported=json.load(urllib.request.urlopen(url+'/api/export'));assert 'providers' not in exported and 'ai-settings' not in json.dumps(exported)
