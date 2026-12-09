@@ -144,6 +144,13 @@ function messageNode(message){
  return item;
 }
 function renderChat(){const chat=activeChat();$('#chat-messages').replaceChildren();for(const m of chat.messages)$('#chat-messages').append(messageNode(m));$('#chat-welcome').hidden=!!chat.messages.length;enterMotion(chat.messages.length?$('#chat-messages'):$('#chat-welcome'));$('#ai-status').textContent='';$('#chat-bottom').hidden=true;requestAnimationFrame(()=>{$('#chat-scroll').scrollTop=$('#chat-scroll').scrollHeight})}
+function appendTurn(user,reply){
+ // Preserve existing nodes, selections and rich text; animate only the new turn.
+ const userEl=messageNode(user),replyEl=messageNode(reply);
+ $('#answer')?.removeAttribute('id');$('#chat-messages').append(userEl,replyEl);
+ $('#chat-welcome').hidden=true;$('#ai-status').textContent='';$('#chat-bottom').hidden=true;
+ enterMotion(userEl);enterMotion(replyEl);toBottom();return replyEl;
+}
 function nearBottom(){const el=$('#chat-scroll');return el.scrollHeight-el.scrollTop-el.clientHeight<90}
 function toBottom(smooth=false){const el=$('#chat-scroll');if(el.scrollTo)el.scrollTo({top:el.scrollHeight,behavior:smooth&&!reducedMotion()?'smooth':'instant'});else el.scrollTop=el.scrollHeight}
 function contextFor(selection){if(selection){const root=rootFor(selection.root);if(root)return [root.previousElementSibling?.textContent,root.textContent,root.nextElementSibling?.textContent].filter(Boolean).join('\n').slice(0,22000);return selection.quote}return $('#content').textContent.slice(0,18000)}
@@ -159,8 +166,8 @@ async function ask(){
  const reply={id:crypto.randomUUID(),role:'assistant',text:'',status:'streaming',ai:window.moduAI?.current(),created:new Date().toISOString()};
  if(!chat.messages.length)chat.title=(selection?.quote||question).slice(0,40);
  chat.messages.push(user,reply);chat.updated=new Date().toISOString();
- showAI();hideDictionary();pendingQuote=null;renderQuote();$('#question').value='';resizeComposer();renderChat();renderHistory();
- const replyEl=[...$('#chat-messages').children].at(-1),body=replyEl.querySelector('.message-body'),status=replyEl.querySelector('.message-status');
+ showAI();hideDictionary();pendingQuote=null;renderQuote();$('#question').value='';resizeComposer();
+ const replyEl=appendTurn(user,reply),body=replyEl.querySelector('.message-body'),status=replyEl.querySelector('.message-status');renderHistory();
  body.id='answer';let textFrame=0;
  function paint(){textFrame=0;const follow=nearBottom();body.textContent=reply.text;if(reply.text)status.textContent='';if(follow)toBottom();else $('#chat-bottom').hidden=false}
  const requestId=crypto.randomUUID();run={requestId};$('#stop').hidden=false;$('#stop').disabled=false;$('#explain').hidden=true;$('#explain').disabled=true;$('#new-chat').disabled=true;
@@ -183,7 +190,7 @@ async function ask(){
   status.textContent=reply.status==='completed'?'':reply.status==='failed'?'未完成，可重新发送问题':'已停止';
   if(reply.status!=='failed')$('#ai-status').textContent=reply.status==='completed'?'':'已停止';
   run=null;$('#stop').hidden=true;$('#stop').disabled=true;$('#explain').hidden=false;$('#explain').disabled=false;$('#new-chat').disabled=false;
-  await persist({chatId:chat.id,messages:[reply.id]}).catch(()=>{});renderHistory();if(follow)toBottom();
+  if(follow)toBottom();await persist({chatId:chat.id,messages:[reply.id]}).catch(()=>{});renderHistory();
  }
 }
 async function cancel(){if(run){await api('/api/cancel',{requestId:run.requestId});while(run)await new Promise(r=>setTimeout(r,100))}}
