@@ -7,6 +7,12 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert');
  w.fetch=async(path,opt)=>{
   if(path==='/api/books')return {ok:true,json:async()=>[{id:book.id,title:book.title}]};
   if(path==='/api/book/'+book.id)return {ok:true,json:async()=>({...book,state:structuredClone(stored)})};
+  if(path==='/api/state/patch'){
+   const p=JSON.parse(opt.body);Object.assign(stored,p.fields);stored.chats??=[];
+   for(const c of p.chats){let target=stored.chats.find(x=>x.id===c.id);if(!target){target={messages:[]};stored.chats.splice(c.index,0,target)}Object.assign(target,c.data)}
+   for(const m of p.messages){const chat=stored.chats.find(x=>x.id===m.chatId);const i=chat.messages.findIndex(x=>x.id===m.id);if(i<0)chat.messages.splice(m.index,0,m.data);else chat.messages[i]=m.data}
+   return {ok:true,json:async()=>({saved:true})};
+  }
   if(path==='/api/state'){stored=JSON.parse(opt.body).state;return {ok:true,json:async()=>({saved:true})}}
   if(path==='/api/cancel'){activeStream.enqueue(new TextEncoder().encode(JSON.stringify({type:'cancelled'})+'\n'));activeStream.close();return {ok:true,json:async()=>({cancelled:true})}}
   if(path==='/api/explain'){
@@ -16,6 +22,7 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert');
  };
  w.eval(fs.readFileSync('web/motion.js','utf8'));
  w.eval(fs.readFileSync('web/reading.js','utf8'));
+ for(const file of ['state-sync','search'])w.eval(fs.readFileSync('web/'+file+'.js','utf8'));
  await w.eval('(async()=>{'+fs.readFileSync('web/app.js','utf8')+'})()');const wait=ms=>new Promise(r=>setTimeout(r,ms));
  w.document.querySelector('.book-card').click();await wait(40);assert(!w.document.querySelector('#chat-welcome').hidden);
  w.document.querySelector('#question').value='什么是运气？';w.document.querySelector('#explain').click();await wait(180);

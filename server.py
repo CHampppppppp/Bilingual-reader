@@ -1,5 +1,5 @@
 import base64, json, pathlib, sqlite3, threading, time, uuid, webbrowser, os, socket
-from contextlib import contextmanager
+from contextlib import contextmanager,closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _ThreadingHTTPServer
 from urllib.parse import urlsplit,parse_qs
 from books import parse
@@ -7,6 +7,7 @@ from codex_bridge import MODEL
 import ai_providers
 from dictionary import lookup
 from reading_stats import summarize
+import state_store
 
 ROOT=pathlib.Path(__file__).resolve().parent
 DATA=pathlib.Path(os.environ.get('MODU_DATA',str(ROOT/'data')));DATA.mkdir(exist_ok=True)
@@ -25,30 +26,50 @@ def db():
     c=sqlite3.connect(DATA/'library.sqlite3',timeout=20)
     try:
         c.execute('PRAGMA journal_mode=WAL')
-        with c:yield c
+        with c:
+            c.execute('BEGIN')
+            yield c
     finally:c.close()
 def init():
     with db() as c:
         c.execute('CREATE TABLE IF NOT EXISTS books(id TEXT PRIMARY KEY, title TEXT, content TEXT, state TEXT)')
+        migrate=not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='state_heads'").fetchone() and bool(c.execute('SELECT 1 FROM books LIMIT 1').fetchone())
+    if migrate and not (DATA/'library-before-state-parts.sqlite3').exists():
+        with closing(sqlite3.connect(DATA/'library.sqlite3')) as source,closing(sqlite3.connect(DATA/'library-before-state-parts.sqlite3')) as target:source.backup(target)
+    with db() as c:state_store.init(c)
 
 def library():
     with db() as c:return [{'id':r[0],'title':r[1]} for r in c.execute('SELECT id,title FROM books ORDER BY rowid DESC')]
 def putbook(book,state=None):
-    with db() as c:c.execute('INSERT OR IGNORE INTO books VALUES(?,?,?,?)',(book['id'],book['title'],json.dumps(book,ensure_ascii=False),json.dumps(state or {'annotations':[],'ai':[],'position':None,'font':20},ensure_ascii=False)))
-    return book['id']
-def getbook(ident):
-    with db() as c:r=c.execute('SELECT content,state FROM books WHERE id=?',(ident,)).fetchone()
-    if not r:raise ValueError('找不到这本书')
-    b=json.loads(r[0]);b['state']=json.loads(r[1]);return b
-def save(ident,state):
-    if not isinstance(state,dict) or not isinstance(state.get('annotations'),list):raise ValueError('阅读记录格式不正确')
+    initial=state or {'annotations':[],'ai':[],'position':None,'font':20}
     with LOCK:
         with db() as c:
-            if not c.execute('SELECT 1 FROM books WHERE id=?',(ident,)).fetchone():raise ValueError('书籍不存在')
-            c.execute('UPDATE books SET state=? WHERE id=?',(json.dumps(state,ensure_ascii=False),ident))
+            inserted=c.execute('INSERT OR IGNORE INTO books VALUES(?,?,?,?)',(book['id'],book['title'],json.dumps(book,ensure_ascii=False),json.dumps(initial,ensure_ascii=False))).rowcount
+            if inserted:state_store.replace(c,book['id'],initial)
+    return book['id']
+
+def getbook(ident):
+    with db() as c:
+        r=c.execute('SELECT content FROM books WHERE id=?',(ident,)).fetchone()
+        if not r:raise ValueError('找不到这本书')
+        b=json.loads(r[0]);b['state']=state_store.read(c,ident);return b
+
+def save(ident,state,close_client=None):
+    with LOCK:
+        with db() as c:
+            if close_client:
+                if not isinstance(close_client,str) or len(close_client)>100:raise ValueError('保存请求标识不正确')
+                prior=c.execute('SELECT closed FROM state_clients WHERE book_id=? AND client=?',(ident,close_client)).fetchone()
+                if prior and prior[0]:return
+            state_store.replace(c,ident,state,close_client)
+
+def patch_state(body):
+    with LOCK:
+        with db() as c:state_store.patch(c,body)
+
 def backup():
     with LOCK:
-        with db() as c:items=[{'id':r[0],'title':r[1],'state':json.loads(r[2])} for r in c.execute('SELECT id,title,state FROM books')]
+        with db() as c:items=[{'id':r[0],'title':r[1],'state':state_store.read(c,r[0])} for r in c.execute('SELECT id,title FROM books').fetchall()]
         payload=json.dumps({'version':1,'books':items},ensure_ascii=False,indent=2)
         path=DATA/'reading-backup.json'
         if not path.exists() or path.read_text('utf-8')!=payload:
@@ -73,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path=='/api/books':return self.respond(library())
             if path=='/api/reading-summary':
-                with db() as c:rows=[(r[0],r[1],json.loads(r[2])) for r in c.execute('SELECT id,title,state FROM books')]
+                with db() as c:rows=[(r[0],r[1],{'reading':json.loads(r[2] or '{}')}) for r in c.execute("SELECT b.id,b.title,s.value FROM books b LEFT JOIN state_fields s ON b.id=s.book_id AND s.key='reading'")]
                 return self.respond(summarize(rows))
             if path=='/api/ai/settings':return self.respond(ai_providers.public(DATA))
             if path=='/api/dictionary':return self.respond(lookup(parse_qs(urlsplit(self.path).query).get('q',[''])[0]))
@@ -81,9 +102,9 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/health':return self.respond({'app':'modu','model':ai_providers.resolve(DATA)[1]['model'] or 'local-default','busy':AI_LOCK.locked()})
             if path=='/api/export':
                 backup();return self.respond((DATA/'reading-backup.json').read_bytes())
-            files={'/reading.js':'reading.js','/reading.css':'reading.css','/appearance.js':'appearance.js','/appearance.css':'appearance.css','/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
+            files={'/state-sync.js':'state-sync.js','/search.js':'search.js','/reading.js':'reading.js','/reading.css':'reading.css','/appearance.js':'appearance.js','/appearance.css':'appearance.css','/':'index.html','/app.js':'app.js','/style.css':'style.css','/theme.css':'theme.css','/chat.css':'chat.css','/ai-settings.js':'ai-settings.js','/ai-settings.css':'ai-settings.css','/motion.js':'motion.js','/motion.css':'motion.css'}
             if path in files:
-                mime={'/reading.js':'text/javascript; charset=utf-8','/reading.css':'text/css; charset=utf-8','/appearance.js':'text/javascript; charset=utf-8','/appearance.css':'text/css; charset=utf-8','/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
+                mime={'/state-sync.js':'text/javascript; charset=utf-8','/search.js':'text/javascript; charset=utf-8','/reading.js':'text/javascript; charset=utf-8','/reading.css':'text/css; charset=utf-8','/appearance.js':'text/javascript; charset=utf-8','/appearance.css':'text/css; charset=utf-8','/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8','/theme.css':'text/css; charset=utf-8','/chat.css':'text/css; charset=utf-8','/ai-settings.js':'text/javascript; charset=utf-8','/ai-settings.css':'text/css; charset=utf-8','/motion.js':'text/javascript; charset=utf-8','/motion.css':'text/css; charset=utf-8'}[path]
                 return self.respond((ROOT/'web'/files[path]).read_bytes(),ctype=mime)
             self.respond({'error':'不存在'},404)
         except Exception as e:self.respond({'error':str(e)},400)
@@ -107,7 +128,8 @@ class Handler(BaseHTTPRequestHandler):
                 originals=DATA/'originals';originals.mkdir(exist_ok=True)
                 suffix=pathlib.Path(b['name']).suffix.lower();(originals/(ident+suffix)).write_bytes(raw)
                 return self.respond({'id':ident})
-            if self.path=='/api/state':save(b['id'],b['state']);return self.respond({'saved':True})
+            if self.path=='/api/state/patch':patch_state(b);return self.respond({'saved':True})
+            if self.path=='/api/state':save(b['id'],b['state'],b.get('closeClient'));return self.respond({'saved':True})
             if self.path=='/api/restore':
                 count=0
                 for item in b.get('books',[]):

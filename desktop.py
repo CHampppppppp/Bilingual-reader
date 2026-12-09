@@ -52,7 +52,7 @@ def main():
     def flush_and_close():
         try:
             snapshot=window.evaluate_js('window.moduDesktopSnapshot ? window.moduDesktopSnapshot() : null')
-            if snapshot:server.save(snapshot['id'],snapshot['state'])
+            if snapshot:server.save(snapshot['id'],snapshot['state'],snapshot.get('closeClient'))
             config.write_text(json.dumps({'width':window.width,'height':window.height}),encoding='utf-8')
             server.backup()
         except Exception:

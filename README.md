@@ -47,6 +47,7 @@ python -m venv .venv
 ## 数据与安全
 
 - `data/library.sqlite3`：书籍、笔记、进度和 AI 历史。
+- `data/library-before-state-parts.sqlite3`：首次升级增量存储前自动保留的旧数据库副本，仅用于恢复升级前的数据。
 - `data/reading-backup.json`：阅读记录备份，不含 API 配置或 Key。
 - `data/ai-settings.json`：AI 设置；Key 使用 Windows 当前用户的 DPAPI 加密。更换电脑或 Windows 账户后需重新填写。
 - `data/webview-profile/`：窗口内浏览器的本地配置。
@@ -73,10 +74,13 @@ npm ci
 npm test
 .venv\Scripts\python.exe tests\test_backend.py
 .venv\Scripts\python.exe tests\test_reading_stats.py
+.venv\Scripts\python.exe tests\test_state_store.py
 .venv\Scripts\python.exe tests\test_ai_providers.py
 ```
 
 JS 测试验证交互状态和动画中断逻辑，不能替代实际 WebView2 动画观感检查。GitHub Actions 在 Windows 上运行这些自动检查。
+
+增量保存、搜索索引及阅读统计的优化和验证范围见 [性能检查记录](docs/performance.md)。
 
 ## 结构
 

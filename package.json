@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local bilingual reader for Windows",
   "scripts": {
-    "test": "node tests/test_motion.cjs && node tests/test_dictionary.cjs && node tests/test_chat.cjs && node tests/test_ai_settings.cjs && node tests/test_appearance.cjs && node tests/test_reading.cjs"
+    "test": "node tests/test_motion.cjs && node tests/test_dictionary.cjs && node tests/test_chat.cjs && node tests/test_ai_settings.cjs && node tests/test_appearance.cjs && node tests/test_reading.cjs && node tests/test_performance.cjs"
   },
   "devDependencies": {
     "jsdom": "31.0.1"

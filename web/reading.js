@@ -11,23 +11,29 @@
    }
    last=n;lastWall=w;
   }
-  return {tick,start(){tick();active=true;activity=now()},stop(){tick();active=false},touch(budget=120000){tick();activity=now();grace=Math.max(60000,Math.min(180000,budget))},status(){return !active?'inactive':!eligible()?'paused':now()-activity>=grace?'idle':'reading'}};
+  return {tick,start(){tick();active=true;activity=now()},stop(){tick();active=false},setBudget(budget){grace=Math.max(60000,Math.min(180000,budget))},touch(budget=120000){tick();activity=now();grace=Math.max(60000,Math.min(180000,budget))},status(){return !active?'inactive':!eligible()?'paused':now()-activity>=grace?'idle':'reading'}};
+ }
+ function createBudget(reader,onBudget=()=>{}){
+  const weights=new Map(),visible=new Set();let value=120000,timer=null,frame=null,last=-Infinity;
+  const observer=window.IntersectionObserver?new IntersectionObserver(entries=>{for(const e of entries){if(!weights.has(e.target))continue;if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target)}schedule()},{root:reader,threshold:[0,.25,.5,.75,1]}):null;
+  function sample(){frame=null;last=performance.now();const view=reader.getBoundingClientRect();let units=0;
+   for(const el of observer?visible:weights.keys()){const r=el.getBoundingClientRect(),height=Math.max(0,Math.min(r.bottom,view.bottom)-Math.max(r.top,view.top,54));if(height&&r.height)units+=weights.get(el)*Math.min(1,height/r.height)}
+   value=Math.max(60000,Math.min(180000,units*1.5+30000));onBudget(value);
+  }
+  function schedule(){if(timer!==null||frame!==null)return;timer=setTimeout(()=>{timer=null;frame=requestAnimationFrame(sample)},Math.max(0,250-(performance.now()-last)))}
+  function refresh(){observer?.disconnect();weights.clear();visible.clear();for(const el of reader.querySelectorAll('p,li,h1,h2,h3,.english-text')){
+   if(el.parentElement.closest('p,li,.english-text'))continue;const text=el.textContent;weights.set(el,((text.match(/[\u3400-\u9fff]/g)||[]).length/300+(text.match(/[a-zA-Z]+/g)||[]).length/200)*60000);observer?.observe(el)
+  }schedule()}
+  reader.addEventListener('toggle',schedule,true);window.addEventListener('resize',schedule);
+  return {get:()=>value,schedule,refresh};
  }
  function attach({getBook,getState,persist}){
   const $=s=>document.querySelector(s),reader=$('#reader');let inText=true,dirty=false;
   const eligible=()=>!!getBook()&&!$('#workspace').hidden&&document.visibilityState==='visible'&&document.hasFocus()&&inText&&!document.querySelector('dialog[open]')&&$('#theme-menu').hidden;
   const clock=createClock({eligible,credit(day,ms){const state=getState();state.reading??={days:{}};state.reading.days??={};const old=Number(state.reading.days[day]);state.reading.days[day]=Math.min(86400000,(Number.isFinite(old)&&old>0?old:0)+ms);dirty=true}});
-  function budget(){
-   const view=reader.getBoundingClientRect();let units=0;
-   for(const el of reader.querySelectorAll('p,li,h1,h2,h3,.english-text')){
-    if(el.parentElement.closest('p,li,.english-text'))continue;
-    const r=el.getBoundingClientRect(),visible=Math.max(0,Math.min(r.bottom,view.bottom)-Math.max(r.top,view.top,54));if(!visible||!r.height)continue;
-    const text=el.textContent,han=(text.match(/[\u3400-\u9fff]/g)||[]).length,words=(text.match(/[a-zA-Z]+/g)||[]).length;
-    units+=(han/300+words/200)*60000*Math.min(1,visible/r.height);
-   }
-   return Math.max(60000,Math.min(180000,units*1.5+30000));
-  }
-  function flush(){clock.tick();if(dirty&&getBook()){dirty=false;Promise.resolve(persist()).catch(()=>{dirty=true})}}
+  const sampler=createBudget(reader,budget=>clock.setBudget(budget));
+  function budget(){sampler.schedule();return sampler.get()}
+  function flush(){clock.tick();if(dirty&&getBook()){dirty=false;Promise.resolve(persist('reading')).catch(()=>{dirty=true})}}
   function touch(){inText=true;clock.touch(budget())}
   for(const event of ['wheel','touchstart','pointerdown','keydown'])reader.addEventListener(event,e=>{if(e.isTrusted)touch()},{passive:true});
   reader.addEventListener('scroll',()=>{if(inText)clock.touch(budget())},{passive:true});
@@ -35,7 +41,8 @@
   document.addEventListener('focusin',e=>{if(e.target.closest('#companion,dialog,header,#search')){clock.tick();inText=false;flush()}});
   window.addEventListener('blur',flush);document.addEventListener('visibilitychange',()=>{flush();if(document.visibilityState==='visible')clock.touch(budget())});window.addEventListener('focus',()=>clock.touch(budget()));
   document.addEventListener('keydown',e=>{if(e.isTrusted&&e.target.closest('#companion')){clock.tick();inText=false}});
-  setInterval(()=>{clock.tick();const status=clock.status();$('#reading-toggle').title=status==='reading'?'阅读统计 · 正在计时':status==='idle'?'阅读统计 · 静读超时，滚动正文后继续':'阅读统计';},1000);
+  let previousStatus;
+  setInterval(()=>{clock.tick();const status=clock.status();if(status===previousStatus)return;previousStatus=status;$('#reading-toggle').title=status==='reading'?'阅读统计 · 正在计时':status==='idle'?'阅读统计 · 静读超时，滚动正文后继续':'阅读统计';},1000);
   setInterval(flush,15000);
   function duration(ms){if(ms<=0)return '0 分钟';if(ms<60000)return '不足 1 分钟';const m=Math.floor(ms/60000);return m<60?m+' 分钟':Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分钟':'')}
   function el(tag,text){const node=document.createElement(tag);node.textContent=text;return node}
@@ -53,7 +60,7 @@
    }catch(e){body.replaceChildren(el('p',e.message))}
   };
   $('#reading-stats-close').onclick=()=>$('#reading-stats').close();
-  return {start(){const state=getState();if(!state.reading||typeof state.reading!=='object'||Array.isArray(state.reading))state.reading={days:{}};if(!state.reading.days||typeof state.reading.days!=='object'||Array.isArray(state.reading.days))state.reading.days={};inText=true;clock.start();clock.touch(budget())},stop(){clock.stop();flush()},capture(){clock.tick()},flush};
+  return {refresh:sampler.refresh,invalidate:sampler.schedule,start(){const state=getState();if(!state.reading||typeof state.reading!=='object'||Array.isArray(state.reading))state.reading={days:{}};if(!state.reading.days||typeof state.reading.days!=='object'||Array.isArray(state.reading.days))state.reading.days={};inText=true;clock.start();clock.touch(budget())},stop(){clock.stop();flush()},capture(){clock.tick()},flush};
  }
- window.ReaderReading={createClock,attach,dayKey};
+ window.ReaderReading={createClock,createBudget,attach,dayKey};
 })();
