@@ -10,9 +10,8 @@ const iconPaths={
  larger:'M3 18 8 5l5 13 M5 13h6 M16 12h6 M19 9v6',
  notes:'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M8 8h8 M8 12h8 M8 16h5',
  sparkle:'m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z M20 2v4 M18 4h4',
- import:'M4 9V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4 M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3 M12 7v10 M8 13l4 4 4-4',
+ bookPlus:'M5 18V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12 M12 7v6 M9 10h6',
  download:'M12 3v12 M8 11l4 4 4-4 M4 16v5h16v-5',
- restore:'M12 16V4 M8 8l4-4 4 4 M4 16v5h16v-5',
  power:'M12 2v10 M6 5a9 9 0 1 0 12 0',
  left:'m14 5-7 7 7 7',right:'m10 5 7 7-7 7',close:'m6 6 12 12 M6 18 18 6',
  send:'m21 3-7 18-4-7-7-4Z M10 14 21 3',stop:'M6 6h12v12H6Z',
@@ -30,7 +29,7 @@ function iconButton(button,name,label){
 }
 for(const [id,name,label] of [
  ['reading-toggle','clock','阅读统计'],['home','book','返回书库'],['font-down','smaller','缩小字号'],['font-up','larger','放大字号'],['notes-toggle','notes','划线与笔记'],['ai-toggle','sparkle','展开或收起 AI 答疑'],
- ['import','plus','导入书籍'],['export','download','导出阅读记录'],['restore','restore','恢复阅读记录'],['quit','power','退出阅读器'],
+ ['import','bookPlus','导入书籍'],['export','download','导出阅读记录'],['restore','history','从备份恢复阅读记录'],['quit','power','退出阅读器'],
  ['prev','left','上一章'],['next','right','下一章'],['close-ai','close','收起 AI 答疑'],['explain','send','发送书中疑问'],['stop','stop','停止生成'],['new-chat','plus','开始新对话'],['chat-history','history','查看对话历史'],['close-history','close','关闭历史'],['remove-quote','close','移除引用选段'],['chat-bottom','down','回到最新消息'],
  ['highlight','highlight','划线'],['write-note','edit','写笔记'],['ask-selection','sparkle','解释选段'],['close-notes','close','关闭笔记列表'],
  ['save-note','check','保存笔记'],['ask-note','sparkle','解释这条划线'],['delete-note','trash','删除划线和笔记'],['cancel-note','close','取消编辑']
