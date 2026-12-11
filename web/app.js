@@ -96,7 +96,66 @@ const search=window.ReaderSearch.attach({input:$('#search'),results:$('#search-r
 const pendingFields=new Set();
 function persist(scope='all'){if(!book)return Promise.resolve();const done=sync.save(scope);done.catch(()=>{});return done}
 function scheduleSave(field='position'){pendingFields.add(field);clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const fields=[...pendingFields];pendingFields.clear();persist(fields)},450)}
-async function library(){reading.stop();await cancel();if(book){clearTimeout(saveTimer);await persist()}book=null;search.setBook(null);$('#workspace').hidden=true;$('#library').hidden=false;$('#selection-tools').hidden=true;$('#book-title').textContent='给阅读留一点思考的空间';$('#books').replaceChildren(make('p','正在读取书库…'));const entries=await api('/api/books');$('#books').replaceChildren();for(const b of entries){const card=make('button');card.className='book-card';const cover=make('div');cover.className='cover';cover.append(make('span','MODU · 藏书'),make('strong',b.title),make('span','打开阅读 →'));const meta=make('div','本地藏书 · 点击继续阅读');meta.className='book-meta';card.append(cover,meta);card.onclick=safe(()=>openBook(b.id));$('#books').append(card)}}
+// An engraved open book, drawn in the current theme’s ink and paper colors.
+function openBookDrawing(){
+ const ns='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 400 300');
+ svg.setAttribute('aria-hidden','true');
+ svg.classList.add('shelf-drawing');
+ for(let leaf=0;leaf<=28;leaf++){
+  const rise=leaf*2.2,spread=leaf*1.35;
+  for(const side of [-1,1]){
+   const page=document.createElementNS(ns,'path');
+   page.setAttribute('d',`M 198 218 Q 147 ${188-rise} ${46+spread} ${201-rise} L ${59+spread} ${100-rise} Q 158 ${85-rise} 211 117 Z`);
+   if(side===1)page.setAttribute('transform','matrix(-1 -.16 0 1 396 31.68)');
+   svg.append(page);
+  }
+ }
+ return svg;
+}
+function renderShelf(entries){
+ const shelf=$('#books');
+ shelf.replaceChildren();
+ $('#book-count').textContent=entries.length+' 本';
+ if(!entries.length){
+  const empty=make('div');
+  empty.className='shelf-empty';
+  empty.append(openBookDrawing(),make('h2','导入第一本书'),make('p','支持 EPUB、HTML 和 UTF-8 TXT'));
+  const trigger=make('button','选择文件');
+  trigger.onclick=()=>$('#import').click();empty.append(trigger);shelf.append(empty);
+  return;
+ }
+ const lastId=localStorage.getItem('modu-last-book');
+ const featured=entries.find(entry=>entry.id===lastId)||entries[0];
+ const hero=make('button');
+ hero.className='book-card shelf-feature';
+ const info=make('span');info.className='shelf-info';
+ const label=make('small',featured.id===lastId?'上次阅读':'最近导入');
+ const title=make('strong',featured.title);
+ const action=make('span',featured.id===lastId?'继续阅读　→':'开始阅读　→');
+ action.className='shelf-action';info.append(label,title,action);
+ const art=make('span');art.className='shelf-art';art.append(openBookDrawing());
+ hero.append(info,art);hero.onclick=safe(()=>openBook(featured.id));shelf.append(hero);
+ if(entries.length===1)return;
+ const others=make('div');others.className='shelf-list';
+ for(const entry of entries){
+  if(entry.id===featured.id)continue;
+  const row=make('button');row.className='book-card shelf-row';
+  const spine=make('span');spine.className='shelf-spine';spine.setAttribute('aria-hidden','true');
+  const arrow=make('span','→');arrow.setAttribute('aria-hidden','true');
+  row.append(spine,make('strong',entry.title),arrow);row.onclick=safe(()=>openBook(entry.id));others.append(row);
+ }
+ shelf.append(make('h2','其他藏书'),others);
+}
+async function library(){
+ reading.stop();await cancel();
+ if(book){clearTimeout(saveTimer);await persist()}
+ book=null;search.setBook(null);$('#workspace').hidden=true;$('#library').hidden=false;
+ $('#selection-tools').hidden=true;$('#book-title').textContent='墨读';
+ $('#book-count').textContent='';$('#books').replaceChildren(make('p','正在读取书库…'));
+ renderShelf(await api('/api/books'));
+}
 async function openBook(id){if(book){reading.stop();await cancel();await persist()}book=await api('/api/book/'+id);state=book.state;sync.bind(book.id,state);state.ai??=[];initChats();search.setBook(book);chapter=state.position?.chapter??0;
  if(state.position?.id&&state.position.chapter===undefined){const index=book.chapters.findIndex(c=>c.html.includes('id="'+state.position.id+'"'));if(index>=0)chapter=index}
  chapter=Math.max(0,Math.min(chapter,book.chapters.length-1));$('#library').hidden=true;$('#workspace').hidden=false;$('#book-title').textContent=book.title;$('#chapter-count').textContent=book.chapters.length;document.documentElement.style.setProperty('--font',Math.max(16,Math.min(30,state.font||20))+'px');$('#toc').replaceChildren();book.chapters.forEach((ch,i)=>{const b=make('button',ch.title);b.onclick=()=>navigate(i);$('#toc').append(b)});render(state.position);selected=null;pendingQuote=null;renderQuote();renderChat();renderHistory();localStorage.setItem('modu-last-book',id);reading.start();await persist()}

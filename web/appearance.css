@@ -29,3 +29,49 @@ dialog::backdrop{background:var(--scrim)}dialog.anchored-ai-panel::backdrop{back
 @media(prefers-reduced-transparency:reduce){header,nav,#companion,#selection-tools,dialog,#theme-menu{background:var(--solid)!important;backdrop-filter:none!important}}
 @media(prefers-contrast:more){header,nav,#companion,#selection-tools,dialog,#theme-menu{background:var(--solid)!important;border-color:var(--ink)!important}#book-title,#toc button,.nav-label,.message-label{color:var(--ink)!important}}
 @media(prefers-reduced-motion:reduce){.theme-changing * ,#theme-menu{transition:none!important}}
+
+/* Library: one featured volume, followed by the remaining shelf. */
+body:has(#library:not([hidden])) {background-color:var(--paper)}
+body:has(#library:not([hidden])) header :is(#font-down,#font-up,#notes-toggle,#ai-toggle,#save-status){display:none}
+body:has(#library:not([hidden])) header #book-title{display:block;flex:1}
+#library {max-width:1160px;margin:0 auto;padding:clamp(94px,13vh,142px) clamp(24px,5vw,72px) 34px}
+#library .library-head,.shelf-heading,.library-footer {display:flex;align-items:center}
+#library .library-head {justify-content:space-between;gap:18px;margin:0 0 26px}
+.shelf-heading {gap:16px;align-items:baseline}
+#library h1 {margin:0;font-size:clamp(30px,3.2vw,46px);font-weight:500;line-height:1.3}
+#book-count,.shelf-info small {color:var(--muted);font-size:13px}
+#library #import {width:40px;height:40px;margin:0;border-radius:50%;box-shadow:none}
+#books {display:block}
+#library .shelf-feature {width:100%;display:grid;grid-template-columns:1.3fr 1fr;align-items:stretch;overflow:hidden;background:var(--solid);border:1px solid var(--line);border-radius:12px;box-shadow:none}
+.shelf-info {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:clamp(32px,4vw,64px);gap:18px;color:var(--ink)}
+.shelf-info strong {font-weight:500;font-size:clamp(25px,2.5vw,39px);line-height:1.42;overflow-wrap:anywhere;text-wrap:balance}
+.shelf-info small {letter-spacing:.08em}
+.shelf-action,.shelf-empty button {margin-top:10px;border-radius:24px;padding:9px 18px;background:var(--accent);color:var(--on-accent);font-size:14px}
+.shelf-art,.shelf-empty {--leaf:#e4e0d8;--engraving:#393935;background-color:var(--leaf);color:var(--engraving)}
+[data-theme=warm] :is(.shelf-art,.shelf-empty){--leaf:#dfcda9;--engraving:#564831}
+[data-theme=dark] :is(.shelf-art,.shelf-empty){--leaf:#b8b6af;--engraving:#353532}
+.shelf-art {display:grid;place-items:center;min-height:280px;background-image:var(--grain)}
+.shelf-drawing {display:block;width:min(96%,410px);height:auto;fill:var(--leaf);stroke:var(--engraving);stroke-width:1.05;stroke-linejoin:round;transition:transform 240ms var(--motion-ease)}
+.shelf-feature:is(:hover,:focus-visible) .shelf-drawing {transform:translateY(-4px) rotate(-2deg)}
+#books h2 {font-size:20px;font-weight:500;margin:36px 0 15px}
+.shelf-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+#library .shelf-row {display:flex;flex-direction:row;align-items:center;gap:16px;border-top:1px solid var(--line);border-radius:0;padding:16px 6px;color:var(--ink)}
+#library .shelf-row:hover {background:var(--field)}
+.shelf-row strong {flex:1;font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.shelf-spine {width:25px;height:35px;background:var(--muted);border-left:3px double var(--paper);border-radius:1px 3px 3px 1px}
+#library .library-footer {margin:24px 0 0;padding-top:14px;border-top:1px solid var(--line);gap:4px;color:var(--muted)}
+.library-footer span {margin-right:6px}
+#library footer button {margin:0;background:transparent;border:0}
+#library footer button:hover {background:var(--hover)}
+#library #quit {margin-left:auto}
+.shelf-empty {text-align:center;border-radius:12px;padding:20px 24px 30px}
+.shelf-empty .shelf-drawing {width:160px;margin:0 auto}
+#books .shelf-empty h2 {margin:0}
+.shelf-empty p {font-size:14px}
+@media(max-width:680px){
+ #library .shelf-feature {grid-template-columns:1fr}
+ .shelf-art {grid-row:1;min-height:0;height:145px}
+ .shelf-art svg {height:145px}
+ .shelf-info {padding:24px;gap:10px}
+ .shelf-list {grid-template-columns:1fr}
+}
