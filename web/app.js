@@ -30,7 +30,7 @@ function iconButton(button,name,label){
 }
 for(const [id,name,label] of [
  ['reading-toggle','clock','阅读统计'],['home','book','返回书库'],['font-down','smaller','缩小字号'],['font-up','larger','放大字号'],['notes-toggle','notes','划线与笔记'],['ai-toggle','sparkle','展开或收起 AI 答疑'],
- ['import','import','导入书籍'],['export','download','导出阅读记录'],['restore','restore','恢复阅读记录'],['quit','power','退出阅读器'],
+ ['import','plus','导入书籍'],['export','download','导出阅读记录'],['restore','restore','恢复阅读记录'],['quit','power','退出阅读器'],
  ['prev','left','上一章'],['next','right','下一章'],['close-ai','close','收起 AI 答疑'],['explain','send','发送书中疑问'],['stop','stop','停止生成'],['new-chat','plus','开始新对话'],['chat-history','history','查看对话历史'],['close-history','close','关闭历史'],['remove-quote','close','移除引用选段'],['chat-bottom','down','回到最新消息'],
  ['highlight','highlight','划线'],['write-note','edit','写笔记'],['ask-selection','sparkle','解释选段'],['close-notes','close','关闭笔记列表'],
  ['save-note','check','保存笔记'],['ask-note','sparkle','解释这条划线'],['delete-note','trash','删除划线和笔记'],['cancel-note','close','取消编辑']
@@ -96,65 +96,52 @@ const search=window.ReaderSearch.attach({input:$('#search'),results:$('#search-r
 const pendingFields=new Set();
 function persist(scope='all'){if(!book)return Promise.resolve();const done=sync.save(scope);done.catch(()=>{});return done}
 function scheduleSave(field='position'){pendingFields.add(field);clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const fields=[...pendingFields];pendingFields.clear();persist(fields)},450)}
-// An engraved open book, drawn in the current theme’s ink and paper colors.
-function openBookDrawing(){
- const ns='http://www.w3.org/2000/svg';
- const svg=document.createElementNS(ns,'svg');
- svg.setAttribute('viewBox','0 0 400 300');
- svg.setAttribute('aria-hidden','true');
- svg.classList.add('shelf-drawing');
- for(let leaf=0;leaf<=28;leaf++){
-  const rise=leaf*2.2,spread=leaf*1.35;
-  for(const side of [-1,1]){
-   const page=document.createElementNS(ns,'path');
-   page.setAttribute('d',`M 198 218 Q 147 ${188-rise} ${46+spread} ${201-rise} L ${59+spread} ${100-rise} Q 158 ${85-rise} 211 117 Z`);
-   if(side===1)page.setAttribute('transform','matrix(-1 -.16 0 1 396 31.68)');
-   svg.append(page);
-  }
- }
- return svg;
+for(const [id,label] of [['import','导入书籍'],['export','导出记录'],['restore','恢复记录'],['quit','退出阅读器']]){
+ $('#'+id).append(make('span',label));
 }
-function renderShelf(entries){
+
+let catalogEntries=[];
+function renderCatalog(){
  const shelf=$('#books');
- shelf.replaceChildren();
- $('#book-count').textContent=entries.length+' 本';
- if(!entries.length){
-  const empty=make('div');
-  empty.className='shelf-empty';
-  empty.append(openBookDrawing(),make('h2','导入第一本书'),make('p','支持 EPUB、HTML 和 UTF-8 TXT'));
-  const trigger=make('button','选择文件');
-  trigger.onclick=()=>$('#import').click();empty.append(trigger);shelf.append(empty);
-  return;
- }
+ const query=$('#catalog-query').value.trim().toLocaleLowerCase();
  const lastId=localStorage.getItem('modu-last-book');
- const featured=entries.find(entry=>entry.id===lastId)||entries[0];
- const hero=make('button');
- hero.className='book-card shelf-feature';
- const info=make('span');info.className='shelf-info';
- const label=make('small',featured.id===lastId?'上次阅读':'最近导入');
- const title=make('strong',featured.title);
- const action=make('span',featured.id===lastId?'继续阅读　→':'开始阅读　→');
- action.className='shelf-action';info.append(label,title,action);
- const art=make('span');art.className='shelf-art';art.append(openBookDrawing());
- hero.append(info,art);hero.onclick=safe(()=>openBook(featured.id));shelf.append(hero);
- if(entries.length===1)return;
- const others=make('div');others.className='shelf-list';
- for(const entry of entries){
-  if(entry.id===featured.id)continue;
-  const row=make('button');row.className='book-card shelf-row';
-  const spine=make('span');spine.className='shelf-spine';spine.setAttribute('aria-hidden','true');
-  const arrow=make('span','→');arrow.setAttribute('aria-hidden','true');
-  row.append(spine,make('strong',entry.title),arrow);row.onclick=safe(()=>openBook(entry.id));others.append(row);
+ const visible=catalogEntries.filter(entry=>entry.title.toLocaleLowerCase().includes(query));
+ visible.sort((a,b)=>Number(b.id===lastId)-Number(a.id===lastId));
+ const items=document.createDocumentFragment();
+ if(!visible.length){
+  const empty=make('div');empty.className='catalog-empty';
+  empty.append(make('h2',query?'未找到匹配的书':'书库里还没有书'));
+  if(query){
+   const clear=make('button','清除搜索');
+   clear.onclick=()=>{$('#catalog-query').value='';renderCatalog();$('#catalog-query').focus()};
+   empty.append(clear);
+  }else empty.append(make('p','点击「导入书籍」添加 EPUB、HTML 或 TXT 文件。'));
+  items.append(empty);
  }
- shelf.append(make('h2','其他藏书'),others);
+ for(const entry of visible){
+  const resume=entry.id===lastId;
+  const row=make('button');row.className='book-card catalog-book';
+  const cover=make('span');cover.className='catalog-cover';cover.setAttribute('aria-hidden','true');
+  const initial=make('i',Array.from(entry.title.trim())[0]||'书');cover.append(initial);
+  const caption=make('span');caption.className='catalog-caption';
+  caption.append(make('strong',entry.title));
+  if(resume)caption.append(make('small','上次阅读'));
+  const action=make('span');action.className='catalog-open';
+  if(resume)action.append(make('span','继续阅读'));
+  const arrow=make('span','→');arrow.setAttribute('aria-hidden','true');action.append(arrow);
+  row.append(cover,caption,action);row.onclick=safe(()=>openBook(entry.id));items.append(row);
+ }
+ shelf.replaceChildren(items);
 }
+$('#catalog-query').addEventListener('input',renderCatalog);
 async function library(){
  reading.stop();await cancel();
  if(book){clearTimeout(saveTimer);await persist()}
  book=null;search.setBook(null);$('#workspace').hidden=true;$('#library').hidden=false;
  $('#selection-tools').hidden=true;$('#book-title').textContent='墨读';
  $('#book-count').textContent='';$('#books').replaceChildren(make('p','正在读取书库…'));
- renderShelf(await api('/api/books'));
+ catalogEntries=await api('/api/books');
+ $('#catalog-query').value='';$('#book-count').textContent=catalogEntries.length+' 本';renderCatalog();
 }
 async function openBook(id){if(book){reading.stop();await cancel();await persist()}book=await api('/api/book/'+id);state=book.state;sync.bind(book.id,state);state.ai??=[];initChats();search.setBook(book);chapter=state.position?.chapter??0;
  if(state.position?.id&&state.position.chapter===undefined){const index=book.chapters.findIndex(c=>c.html.includes('id="'+state.position.id+'"'));if(index>=0)chapter=index}
